@@ -62,27 +62,26 @@ details{margin-top:8px}summary{cursor:pointer;color:var(--mut)}
 <script>/*EXCELJS*/</script>
 <script>
 const FT={RV:'Recently Verified',SF:'Short Form',FF:'Full Form',TERM:'Terminated',NA:'N/A'};
-const CANON={form:{'FULL FORM':FT.FF,'SHORT FORM':FT.SF,'RECENTLY VERIFIED':FT.RV,'TERMINATED':FT.TERM,'N/A':FT.NA,'NA':FT.NA},
- status:{'ELIGIBLE':'Eligible','NOT ELIGIBLE':'Not Eligible','N/A':'N/A','NA':'N/A'},
- pt:{'RECALL':'Recall','NEW':'New','N/A':'N/A','NA':'N/A'},ins:{'COMMERCIAL':'Commercial'}};
+const CANON={form:{FULLFORM:FT.FF,SHORTFORM:FT.SF,RECENTLYVERIFIED:FT.RV,TERMINATED:FT.TERM,NA:FT.NA},
+ status:{ELIGIBLE:'Eligible',NOTELIGIBLE:'Not Eligible',NA:'N/A'},
+ pt:{RECALL:'Recall',NEW:'New',NA:'N/A'},ins:{COMMERCIAL:'Commercial'}};
+const VERIFIED=[FT.FF,FT.SF,FT.RV];
 const COMMON={sort:'nameDate',dedupe:[FT.FF,FT.SF],notesRules:true,autoStatus:true,naStatus:true,noIns:false,
-  snap:[FT.FF,FT.SF,FT.RV,FT.TERM,FT.NA],typeCols:{form:'Form Type',status:'Status',pt:'Patient Type',insurance:'Insurance'}};
+  snap:[FT.FF,FT.SF,FT.RV,FT.TERM,FT.NA]};
+// column headers are matched by these names; every other column in the sheet is carried through untouched
+const ALIAS={date:['date','app date','appt date','appointment date'],
+ name:['full name','pt name','patient name'],
+ ins:['pins_name','primary insurance','primary insurance carrier','insurance carrier'],
+ form:['form type'],status:['status'],pt:['patient type','pt type'],plan:['plan update'],
+ id:['id','account no.','account number','app id'],time:['time','app time','appt time'],
+ ln:['lname','l name','last name'],fn:['fname','f name','first name'],
+ insType:['insurance'],ver:["verifier's name",'verifier name','verifier'],dow:['dow']};
+const isEstCol=h=>/^est\b|^est\.|estimat/i.test(h)&&/time/i.test(h);
 const LAYOUTS={
- alpha:{...COMMON,id:'alpha',name:'Alpha layout',detect:h=>h.has('pt name'),
-  cols:['App ID','App Date','App Time','Pt Name','Primary Insurance','Form Type','Status','Plan Update','Pt Type'],
-  f:{date:'App Date',name:'Pt Name',ins:'Primary Insurance',form:'Form Type',status:'Status',plan:'Plan Update',id:'App ID',time:'App Time'},
-  typeCols:{form:'Form Type',status:'Status',plan:'Plan Update',pt:'Pt Type'},
-  notes:['Notes','App Notes'],ver:null,dow:null,dedupe:[FT.SF],notesRules:false,autoStatus:false,naStatus:false,noIns:true,
-  snap:[FT.RV,FT.SF,FT.NA,FT.TERM],left:['Pt Name','Primary Insurance']},
- monthly:{...COMMON,id:'monthly',name:'Monthly layout',detect:h=>h.has('full name')&&h.has('pins_name')&&h.has('lname'),
-  cols:['DATE','ID','Time','LNAME','FNAME','Full Name','PIns_Name','Insurance','Form Type','Status','Patient Type'],
-  f:{date:'DATE',name:'Full Name',ins:'PIns_Name',form:'Form Type',status:'Status',id:'ID',time:'Time'},
-  notes:['NOTES'],ver:"Verifier's Name",dow:'DOW',left:[]},
- urgent:{...COMMON,id:'urgent',name:'Urgent layout',detect:h=>h.has('account no.')&&h.has('pins_name'),
-  cols:['Date','Account No.','L Name','F Name','Full Name','PIns_Name','Insurance','Form Type','Status','Patient Type'],
-  f:{date:'Date',name:'Full Name',ins:'PIns_Name',form:'Form Type',status:'Status',id:'Account No.'},
-  notes:['NOTES'],ver:"Verifier's Name",dow:'DOW',left:[]}
-};
+ alpha:{...COMMON,id:'alpha',name:'Alpha layout',notes:['Notes','App Notes'],
+  dedupe:[FT.SF],notesRules:false,autoStatus:false,naStatus:false,noIns:true,
+  snap:[FT.RV,FT.SF,FT.NA,FT.TERM],leftFields:['name','ins']},
+ std:{...COMMON,id:'std',name:'Monthly layout',notes:['NOTES','Notes'],leftFields:[]}};
 const CLIENTS=['Alpha Dental','Brambleton','Great Falls'];
 const DEFAULT_EXCLUDE={};
 const norm=s=>String(s??'').replace(/[ \t\r\n]+/g,' ').replace(/\s+/g,' ').trim().toUpperCase();
@@ -105,26 +104,38 @@ $('drop').ondragover=e=>{e.preventDefault();$('drop').classList.add('on')};
 $('drop').ondragleave=()=>$('drop').classList.remove('on');
 $('drop').ondrop=e=>{e.preventDefault();$('drop').classList.remove('on');loadAll([...e.dataTransfer.files])};
 $('file').onchange=e=>{loadAll([...e.target.files]);e.target.value=''};
-function guessClient(...names){const t=names.join(' ').toUpperCase();
-  if(/(^|[^A-Z])GF([^A-Z]|$)|GREAT ?FALLS/.test(t))return 'Great Falls';if(/(^|[^A-Z])BM([^A-Z]|$)|BRAMBLETON/.test(t))return 'Brambleton';if(/ALPHA/.test(t))return 'Alpha Dental';return ''}
+function guessClient(...names){const t=names.join(' ').toUpperCase(),hits=[];
+  if(/(^|[^A-Z])GF([^A-Z]|$)|GREAT ?FALLS/.test(t))hits.push('Great Falls');
+  if(/(^|[^A-Z])BM([^A-Z]|$)|BRAMBLETON/.test(t))hits.push('Brambleton');
+  if(/ALPHA/.test(t))hits.push('Alpha Dental');
+  return hits.length===1?hits[0]:''}
 function readSheet(ws){
-  const hdr={},src={};ws.getRow(1).eachCell((c,i)=>{const t=String(txt(c.value)??'');hdr[t.trim().toLowerCase()]=i;src[t.trim().toLowerCase()]=t});
-  const H=new Set(Object.keys(hdr));const L=Object.values(LAYOUTS).find(l=>l.detect(H));if(!L)return null;
-  const miss=L.cols.filter(k=>!hdr[k.toLowerCase()]);if(miss.length)return{error:'missing columns: '+miss.join(', ')};
+  const hdr={},src={},cols=[];
+  ws.getRow(1).eachCell((c,i)=>{const t=String(txt(c.value)??'').trim();if(!t||hdr[t.toLowerCase()])return;
+    hdr[t.toLowerCase()]=i;src[t.toLowerCase()]=t;cols.push(t)});
+  const at=k=>{for(const a of ALIAS[k])if(hdr[a])return src[a];return null};
+  const F={date:at('date'),name:at('name'),ins:at('ins'),form:at('form'),status:at('status'),pt:at('pt'),plan:at('plan'),id:at('id'),time:at('time'),ln:at('ln'),fn:at('fn'),est:cols.find(isEstCol)||null};
+  if(!F.name||!F.ins||!F.form||!F.status)return null;
+  if(!F.date)return{error:'no appointment-date column'};
+  const L=hdr['pt name']?LAYOUTS.alpha:LAYOUTS.std;
+  const T={form:F.form,status:F.status,pt:F.pt,plan:F.plan,insurance:at('insType')};
+  const verCol=at('ver'),dowCol=at('dow'),left=L.leftFields.map(k=>F[k]).filter(Boolean);
   const rows=[];
   ws.eachRow((row,n)=>{if(n===1)return;
     const o={n,v:{},fmt:{}};
-    L.cols.forEach(k=>{const c=row.getCell(hdr[k.toLowerCase()]);o.v[k]=clean(txt(c.value))??'';o.fmt[k]=c.numFmt});
+    cols.forEach(k=>{const c=row.getCell(hdr[k.toLowerCase()]);o.v[k]=clean(txt(c.value))??'';o.fmt[k]=c.numFmt});
     o.notes=L.notes.map(k=>hdr[k.toLowerCase()]?txt(row.getCell(hdr[k.toLowerCase()]).value):'').map(x=>clean(String(x??''))).filter(Boolean).join(' || ');
-    o.ver=L.ver&&hdr[L.ver.toLowerCase()]?clean(String(txt(row.getCell(hdr[L.ver.toLowerCase()]).value)??'')):'';
-    o.dow=L.dow&&hdr[L.dow.toLowerCase()]?txt(row.getCell(hdr[L.dow.toLowerCase()]).value):null;
-    // Full Name is a CONCAT formula in the raw files; rebuild it when the cached result is unreadable
-    const ln=o.v.LNAME??o.v['L Name'],fn=o.v.FNAME??o.v['F Name'];
-    if((typeof o.v[L.f.name]!=='string'||o.v[L.f.name]==='')&&(ln||fn)&&L.f.name==='Full Name')o.v[L.f.name]=clean(String(ln??''))+','+clean(String(fn??''));
-    if(typeof o.v[L.f.id]==='string'&&/^-?\d+$/.test(o.v[L.f.id]))o.v[L.f.id]=Number(o.v[L.f.id]);
-    const idc=o.v[L.f.id],nm=o.v[L.f.name];
+    o.ver=verCol?clean(String(txt(row.getCell(hdr[verCol.toLowerCase()]).value)??'')):'';
+    o.dow=dowCol?txt(row.getCell(hdr[dowCol.toLowerCase()]).value):null;
+    // Full Name is a CONCAT formula in some raw files; rebuild it when the cached result is unreadable
+    if((typeof o.v[F.name]!=='string'||o.v[F.name]==='')&&(F.ln||F.fn)){
+      const nm=(clean(String((F.ln?o.v[F.ln]:'')??''))+','+clean(String((F.fn?o.v[F.fn]:'')??''))).replace(/^,+|,+$/g,'');
+      if(nm){o.v[F.name]=nm;o.builtName=true}}
+    if(F.id&&typeof o.v[F.id]==='string'&&/^-?\d+$/.test(o.v[F.id]))o.v[F.id]=Number(o.v[F.id]);
+    if(cols.every(k=>o.v[k]===''||o.v[k]==null))return;
+    const nm=o.v[F.name],idc=F.id?o.v[F.id]:'';
     if((idc===''||idc==null)&&(nm===''||nm==null))return;rows.push(o)});
-  return{L,rows,heads:L.cols.map(k=>src[k.toLowerCase()])};
+  return{L,F,T,cols,left,verCol,rows,heads:cols};
 }
 async function loadAll(files){
   files=files.filter(f=>/\.xlsx$/i.test(f.name));if(!files.length)return;
@@ -138,11 +149,12 @@ async function load(f){
   const sheets=wb.worksheets.filter(w=>w.name.toUpperCase()!=='SNAP'&&w.name.toUpperCase()!=='SANP');
   for(const ws of sheets){const r=readSheet(ws);if(!r)continue;
     if(r.error){jobs.push({file:f.name,sheet:ws.name,error:r.error});continue}
-    const client=r.L.id==='alpha'?'Alpha Dental':guessClient(ws.name,f.name)||'';
-    jobs.push({file:f.name,sheet:ws.name,...r,client,on:true,exclude:''});}
+    const client=r.L.id==='alpha'?'Alpha Dental':guessClient(ws.name)||guessClient(f.name);
+    const kind=r.L.id==='alpha'?'monthly':(/urgent|request/i.test(ws.name+' '+f.name)||/account\s*no/i.test(r.F.id||''))?'urgent':'monthly';
+    jobs.push({file:f.name,sheet:ws.name,...r,client,kind,on:true,exclude:''});}
 }
 const SLOTS=[['Alpha Dental','monthly'],['Brambleton','monthly'],['Brambleton','urgent'],['Great Falls','monthly'],['Great Falls','urgent']];
-const kindOf=j=>j.L.id==='urgent'?'urgent':'monthly';
+const kindOf=j=>j.kind;
 function renderJobs(){
   $('jobsCard').hidden=!jobs.length;
   const live=jobs.filter(j=>!j.error&&j.on);
@@ -150,10 +162,10 @@ function renderJobs(){
     return `<span class="stat" style="${n===1?'':'border-color:var(--warn)'}"><b>${n===1?'✓':n>1?n+'×':'—'}</b>${c} · ${k==='urgent'?'Urgent':'Monthly'}</span>`}).join('');
   $('jobs').innerHTML=jobs.map((j,i)=>j.error?`<div class="job"><span></span><span class="warn">${j.file} · “${j.sheet}” skipped — ${j.error}</span></div>`:
    `<div class="job"><input type="checkbox" ${j.on?'checked':''} data-i="${i}" data-k="on">
-    <div><b>${j.sheet}</b> <span class="mut">· ${j.file} · ${j.L.name} · ${j.rows.length} rows</span>
+    <div><b>${j.sheet}</b> <span class="mut">· ${j.file} · ${j.L.id==='alpha'?'Alpha layout':kindOf(j)==='urgent'?'Urgent layout':'Monthly layout'} · ${j.rows.length} rows</span>
     <div class="row" style="margin-top:6px"><label>Client <select data-i="${i}" data-k="client">${(j.L.id==='alpha'?['Alpha Dental']:['','Brambleton','Great Falls']).map(c=>`<option ${c===j.client?'selected':''}>${c}</option>`).join('')}</select></label>
     <span class="mut">${j.L.id==='alpha'?'Alpha Dental report':(kindOf(j)==='urgent'?'Urgent report':'Monthly report')}</span>
-    ${j.L.ver?`<label>Exclude verifiers <input type="text" size="18" value="${j.exclude}" data-i="${i}" data-k="exclude" placeholder="leave empty to keep all"></label><span class="mut">${verSummary(j)}</span>`:''}</div></div></div>`).join('');
+    ${j.verCol?`<label>Exclude verifiers <input type="text" size="18" value="${j.exclude}" data-i="${i}" data-k="exclude" placeholder="leave empty to keep all"></label><span class="mut">${verSummary(j)}</span>`:''}</div></div></div>`).join('');
   $('jobs').querySelectorAll('[data-k]').forEach(el=>el.onchange=()=>{const j=jobs[+el.dataset.i],k=el.dataset.k;
     if(k==='on')j.on=el.checked;else j[k]=el.value;renderJobs()});
 }
@@ -169,14 +181,15 @@ $('go').onclick=async()=>{
 };
 
 function process(j,opt){
-  const L=j.L,F=L.f,T=L.typeCols,changes=[],review=[],removed=[],excluded=[];
+  const L=j.L,F=j.F,T=j.T,changes=[],review=[],removed=[],excluded=[];
   const excl=j.exclude.split(',').map(s=>norm(s)).filter(Boolean);
-  let rows=j.rows.map(r=>({n:r.n,fmt:r.fmt,notes:r.notes,ver:r.ver,dow:r.dow,v:{...r.v}}));
+  let rows=j.rows.map(r=>({n:r.n,fmt:r.fmt,notes:r.notes,ver:r.ver,dow:r.dow,builtName:r.builtName,v:{...r.v}}));
   const g=(r,k)=>r.v[k], idOf=r=>g(r,F.id);
   const log=(r,field,a,b,why)=>changes.push({r,field,a,b,why});
   const rev=(r,why)=>{const e=review.find(x=>x.r===r);if(!e)review.push({r,why});else if(!e.why.includes(why))e.why+='; '+why};
   if(excl.length)rows=rows.filter(r=>{if(excl.some(e=>norm(r.ver).includes(e))){excluded.push(r);return false}return true});
   if(L.noIns)for(const r of rows)if(/\d/.test(String(g(r,F.name))))rev(r,'Placeholder-looking name (contains digits) — kept in the report');
+  for(const r of rows)if(r.builtName)log(r,F.name,'(blank)',g(r,F.name),'Name was blank; built from the first/last name columns');
   for(const r of rows){
     // dates
     let d=g(r,F.date);
@@ -192,11 +205,17 @@ function process(j,opt){
       if(fr!==null)r.v[F.time]=fr;else if(t!==''&&t!=null)rev(r,'Time not understood: '+t)}
     // canonical casing
     for(const [k,map] of Object.entries(CANON)){const col=k==='ins'?T.insurance:T[k];if(!col||!(col in r.v))continue;
-      const raw=String(r.v[col]),n=norm(raw);if(n===''&&raw==='')continue;
+      const raw=String(r.v[col]),n=norm(raw).replace(/[^A-Z0-9]/g,'');if(n==='')continue;
       if(map[n]){if(map[n]!==raw)r.v[col]=map[n]}
+      else if(k==='status'&&VERIFIED.includes(r.v[T.form]))
+        log(r,col,raw,r.v[col]='Eligible','Status held "'+raw+'"; a '+r.v[T.form]+' row is Eligible')
       else if(k!=='ins')rev(r,'Unrecognised '+col+': '+raw)}
     const aid=idOf(r);if(typeof aid==='number'&&aid<=0)rev(r,'ID / Account No. is '+aid);
   }
+  // insurance type blank on a sheet where every other row carries the same one
+  if(T.insurance){const vals=[...new Set(rows.map(r=>String(g(r,T.insurance)??'').trim()).filter(Boolean))];
+    if(vals.length===1)for(const r of rows)if(String(g(r,T.insurance)??'').trim()==='')
+      log(r,T.insurance,'(blank)',r.v[T.insurance]=vals[0],'Insurance type was blank; every other row on this sheet is '+vals[0]);}
   // notes + status rules
   for(const r of rows){
     const Fm=T.form,St=T.status,ft0=g(r,Fm),apt=g(r,F.date);
@@ -218,7 +237,7 @@ function process(j,opt){
     if(L.autoStatus&&g(r,Fm)===FT.NA)setSt('N/A','Form Type N/A → Status N/A');
   }
   // alpha: no-insurance rows
-  if(L.noIns)for(const r of rows){const T2=L.typeCols,ins=g(r,F.ins);
+  if(L.noIns)for(const r of rows){const T2=T,ins=g(r,F.ins);
     if(noIns(ins)&&!(g(r,T2.form)==='N/A'&&g(r,T2.status)==='N/A'&&g(r,T2.plan)==='N/A')){
       if(opt.ins){for(const c of[T2.form,T2.status,T2.plan])if(g(r,c)!=='N/A'){log(r,c,g(r,c),'N/A','No insurance → N/A');r.v[c]='N/A'}}
       else rev(r,'No insurance but marked '+g(r,T2.form)+' / '+g(r,T2.status))}
@@ -235,64 +254,77 @@ function process(j,opt){
       log(r,T.form,ft,FT.RV,(same?'2nd ':'Another ')+ft+(same?' — same patient, same day':' — already done earlier this month'));r.v[T.form]=FT.RV}
     else seen.set(k,r)}
   if(opt.sort)rows.sort((a,b)=>cmp(skey(g(a,F.name)),skey(g(b,F.name)))||(dt(g(a,F.date))-dt(g(b,F.date)))||(a.n-b.n));
-  const kind=kindOf(j);
+  const kind=j.kind;
   const valid=rows.map(r=>g(r,F.date)).filter(d=>d instanceof Date);
   const month=valid.length?new Date(Math.min(...valid)).toLocaleString('en-US',{month:'long',timeZone:'UTC'}):'Report';
   const client=(j.client||'Client').replace(/ /g,'_');
   const name=(kind==='urgent'?'Monthly_Urgent_EV_Report_':'Monthly_EV_Report_')+client+'_-_'+month+'.xlsx';
-  return{j,L,rows,changes,review,removed,excluded,name};
+  return{j,L,F,T,cols:j.cols,left:j.left,rows,changes,review,removed,excluded,name};
 }
 const CL=i=>{let s='';for(i;i>0;i=Math.floor((i-1)/26))s=String.fromCharCode(65+((i-1)%26))+s;return s};
 const BORDER={top:{style:'thin',color:{argb:'FF000000'}},left:{style:'thin',color:{argb:'FF000000'}},bottom:{style:'thin',color:{argb:'FF000000'}},right:{style:'thin',color:{argb:'FF000000'}}};
 const FONT={name:'Aptos Narrow',size:11};
-function countsOf(r){const c={};r.rows.forEach(x=>{const k=x.v[r.L.typeCols.form];c[k]=(c[k]||0)+1});return c}
+function countsOf(r){const c={};r.rows.forEach(x=>{const k=x.v[r.T.form];c[k]=(c[k]||0)+1});return c}
 async function makeFile(r,opt){
-  const L=r.L,F=L.f,rows=r.rows,N=rows.length+1,wb=new ExcelJS.Workbook();
+  const L=r.L,F=r.F,COLS=r.cols,rows=r.rows,N=rows.length+1,wb=new ExcelJS.Workbook();
   const sn=wb.addWorksheet('SNAP'),ws=wb.addWorksheet('Total Data');
   const heads=r.j.heads.slice();if(opt.uid)heads.push('Unique ID');
-  const ci=k=>L.cols.indexOf(k)+1,cD=ci(F.date),cN=ci(F.name),cI=ci(F.ins),cF=ci(L.typeCols.form),cU=heads.length;
+  const ci=k=>COLS.indexOf(k)+1,cD=ci(F.date),cN=ci(F.name),cI=ci(F.ins),cF=ci(r.T.form),cU=heads.length;
   ws.addRow(heads);
-  rows.forEach((x,i)=>{const n=i+2,row=ws.addRow(L.cols.map(k=>x.v[k]===''?null:x.v[k]));
-    L.cols.forEach((k,jx)=>{const c=row.getCell(jx+1);
+  rows.forEach((x,i)=>{const n=i+2,row=ws.addRow(COLS.map(k=>x.v[k]===''?null:x.v[k]));
+    COLS.forEach((k,jx)=>{const c=row.getCell(jx+1);
       if(k===F.date&&x.v[k] instanceof Date)c.numFmt='mm-dd-yy';
       else if(F.time&&k===F.time&&typeof x.v[k]==='number')c.numFmt='h:mm:ss';
       else if(x.fmt[k]&&x.fmt[k]!=='General'&&typeof x.v[k]!=='string')c.numFmt=x.fmt[k]});
     if(opt.uid)row.getCell(cU).value={formula:`TEXT(${CL(cD)}${n},"m/d/yyyy")&"|"&UPPER(TRIM(${CL(cN)}${n}))&"|"&UPPER(TRIM(${CL(cI)}${n}))&"|"&${CL(cF)}${n}`}});
   // uniform styling on every cell: font, size, borders, alignment
-  for(let rr=1;rr<=N;rr++)for(let cc=1;cc<=heads.length;cc++){const c=ws.getCell(rr,cc),left=rr>1&&L.left.includes(heads[cc-1]);
+  for(let rr=1;rr<=N;rr++)for(let cc=1;cc<=heads.length;cc++){const c=ws.getCell(rr,cc),left=rr>1&&r.left.includes(heads[cc-1]);
     c.border=BORDER;c.alignment={horizontal:left?'left':'center',vertical:'middle'};
     if(rr===1){c.font={...FONT,bold:true,color:{argb:'FFFFFFFF'}};c.fill={type:'pattern',pattern:'solid',fgColor:{argb:'FF002060'}}}
     else c.font={...FONT,color:{argb:'FF000000'}}}
-  heads.forEach((h,i)=>{let w=h.length+4;for(const x of rows){const v=x.v[L.cols[i]];const s=v instanceof Date?'00-00-00':typeof v==='number'&&L.cols[i]===F.time?'00:00:00':String(v??'');if(s.length+2>w)w=s.length+2}
+  heads.forEach((h,i)=>{let w=h.length+4;for(const x of rows){const v=x.v[COLS[i]];const s=v instanceof Date?'00-00-00':typeof v==='number'&&COLS[i]===F.time?'00:00:00':String(v??'');if(s.length+2>w)w=s.length+2}
     ws.getColumn(i+1).width=Math.min(Math.max(w,8),60)});
-  ws.views=[{state:'frozen',ySplit:1}];ws.autoFilter={from:'A1',to:{row:1,column:heads.length}};
+  ws.views=[{state:'frozen',ySplit:1,showGridLines:false}];ws.autoFilter={from:'A1',to:{row:1,column:heads.length}};
   if(opt.uid){ws.getColumn(cU).width=60;ws.addConditionalFormatting({ref:`${CL(cU)}2:${CL(cU)}${N}`,rules:[{type:'expression',priority:1,formulae:[`COUNTIF($${CL(cU)}$2:$${CL(cU)}$${N},${CL(cU)}2)>1`],style:{fill:{type:'pattern',pattern:'solid',bgColor:{argb:'FFFFC7CE'}},font:{color:{argb:'FF9C0006'}}}}]})}
   // SNAP
   const c=countsOf(r),rng=`'Total Data'!$${CL(cF)}$2:$${CL(cF)}$${N}`;
-  const keys=[...L.snap,...Object.keys(c).filter(k=>!L.snap.includes(k)&&k!==''&&k!=null)];
+  const keys=[...L.snap,...Object.keys(c).filter(k=>!L.snap.includes(k)&&k!==''&&k!=null)].filter(k=>c[k]>0);
+  const band=(rr,on)=>{for(const cc of[2,3]){const x=sn.getCell(rr,cc);x.font={...FONT,bold:on};x.border=BORDER;
+    x.alignment={horizontal:cc===2?'left':'center'};if(on)x.fill={type:'pattern',pattern:'solid',fgColor:{argb:'FFBDD7EE'}}}};
   sn.getCell('B3').value='Form Type';sn.getCell('C3').value='Form#';
   keys.forEach((k,i)=>{sn.getCell(4+i,2).value=k;sn.getCell(4+i,3).value={formula:`COUNTIF(${rng},B${4+i})`,result:c[k]||0}});
   const t=4+keys.length;sn.getCell(t,2).value='Grand Total';sn.getCell(t,3).value={formula:`SUM(C4:C${t-1})`,result:rows.length};
-  for(let rr=3;rr<=t;rr++)for(let cc=2;cc<=3;cc++){const x=sn.getCell(rr,cc);x.font=FONT;x.border=BORDER;x.alignment={horizontal:cc===2?'left':'center'}}
-  sn.getColumn(2).width=22;sn.getColumn(3).width=10;
+  for(let rr=3;rr<=t;rr++)band(rr,rr===3||rr===t);
+  let w2=22;
+  if(F.est){const cE=ci(F.est),rr=t+2,label='Total '+F.est,
+      frac=v=>typeof v==='number'?v:v instanceof Date?(((v.getTime()%864e5)+864e5)%864e5)/864e5:0,
+      tot=rows.reduce((s,x)=>s+frac(x.v[F.est]),0),filled=rows.filter(x=>frac(x.v[F.est])>0).length;
+    sn.getCell(rr,2).value=label;
+    sn.getCell(rr,3).value={formula:`SUM('Total Data'!$${CL(cE)}$2:$${CL(cE)}$${N})`,result:tot};
+    sn.getCell(rr,3).numFmt='[h]:mm';
+    sn.getCell(rr+1,2).value='Rows with a time entered';
+    sn.getCell(rr+1,3).value={formula:`COUNT('Total Data'!$${CL(cE)}$2:$${CL(cE)}$${N})`,result:filled};
+    band(rr,true);band(rr+1,false);
+    w2=Math.max(w2,label.length+2)}
+  sn.getColumn(2).width=w2;sn.getColumn(3).width=12;sn.views=[{showGridLines:false}];
   if(opt.rev){const rv=wb.addWorksheet('Needs Review');rv.addRow(['Source row','ID','Date','Patient','Insurance','Form Type','Status','Why','Notes']);
-    r.review.forEach(x=>rv.addRow([x.r.n,x.r.v[F.id],x.r.v[F.date],x.r.v[F.name],x.r.v[F.ins],x.r.v[L.typeCols.form],x.r.v[L.typeCols.status],x.why,x.r.notes]));
+    r.review.forEach(x=>rv.addRow([x.r.n,x.r.v[F.id],x.r.v[F.date],x.r.v[F.name],x.r.v[F.ins],x.r.v[r.T.form],x.r.v[r.T.status],x.why,x.r.notes]));
     for(let rr=1;rr<=r.review.length+1;rr++)for(let cc=1;cc<=9;cc++){const x=rv.getCell(rr,cc);x.font=rr===1?{...FONT,bold:true,color:{argb:'FFFFFFFF'}}:FONT;x.border=BORDER;if(rr===1)x.fill={type:'pattern',pattern:'solid',fgColor:{argb:'FF002060'}}}
-    [10,12,11,26,40,16,12,50,70].forEach((w,i)=>rv.getColumn(i+1).width=w);rv.getColumn(3).numFmt='mm-dd-yy'}
+    [10,12,11,26,40,16,12,50,70].forEach((w,i)=>rv.getColumn(i+1).width=w);rv.getColumn(3).numFmt='mm-dd-yy';rv.views=[{showGridLines:false}]}
   return await wb.xlsx.writeBuffer();
 }
 const fmtD=d=>d instanceof Date?d.toISOString().slice(0,10):d;
 function tbl(head,body){return '<div class="scroll"><table><tr>'+head.map(h=>'<th>'+h+'</th>').join('')+'</tr>'+(body.length?body.map(r=>'<tr>'+r.map(c=>'<td>'+String(c??'').replace(/</g,'&lt;')+'</td>').join('')+'</tr>').join(''):'<tr><td class="mut" colspan="'+head.length+'">None</td></tr>')+'</table></div>'}
 function renderResults(){
-  $('out').innerHTML=(results.length>1?'<p><button id="dlAll">Download all '+results.length+' reports</button></p>':'')+results.map((r,i)=>{const L=r.L,F=L.f,c=countsOf(r);
+  $('out').innerHTML=(results.length>1?'<p><button id="dlAll">Download all '+results.length+' reports</button></p>':'')+results.map((r,i)=>{const L=r.L,F=r.F,c=countsOf(r);
     return `<div class="card"><h2>${r.name}</h2><div class="stats">${[['Rows',r.rows.length],...Object.entries(c),['Auto changes',r.changes.length],['To review',r.review.length],['Excluded',r.excluded.length+r.removed.length]].map(([k,v])=>`<div class="stat"><b>${v}</b>${k}</div>`).join('')}</div>
     <p><button data-dl="${i}">Download report</button> <button class="alt" data-csv="${i}">Download change log (.csv)</button></p>
     <details><summary>Changes made automatically (${r.changes.length})</summary>${tbl(['Source row','ID','Date','Patient','Field','Old → New','Why'],r.changes.map(x=>[x.r.n,x.r.v[F.id],fmtD(x.r.v[F.date]),x.r.v[F.name],x.field,x.a+' → '+x.b,x.why]))}</details>
-    <details open><summary>Needs review — read the notes (${r.review.length})</summary>${tbl(['Source row','ID','Date','Patient','Form / Status','Why','Notes'],r.review.map(x=>[x.r.n,x.r.v[F.id],fmtD(x.r.v[F.date]),x.r.v[F.name],x.r.v[L.typeCols.form]+' / '+x.r.v[L.typeCols.status],x.why,x.r.notes.slice(0,140)]))}</details>
+    <details open><summary>Needs review — read the notes (${r.review.length})</summary>${tbl(['Source row','ID','Date','Patient','Form / Status','Why','Notes'],r.review.map(x=>[x.r.n,x.r.v[F.id],fmtD(x.r.v[F.date]),x.r.v[F.name],x.r.v[r.T.form]+' / '+x.r.v[r.T.status],x.why,x.r.notes.slice(0,140)]))}</details>
     ${r.excluded.length||r.removed.length?`<details><summary>Rows left out (${r.excluded.length+r.removed.length})</summary>${tbl(['Source row','ID','Patient','Reason'],[...r.excluded.map(x=>[x.n,x.v[F.id],x.v[F.name],'Excluded verifier: '+x.ver]),...r.removed.map(x=>[x.n,x.v[F.id],x.v[F.name],'Placeholder name (contains digits)'])])}</details>`:''}</div>`}).join('');
   if($('dlAll'))$('dlAll').onclick=async()=>{for(const r of results){save(r.buf,r.name,'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');await new Promise(z=>setTimeout(z,500))}};
   $('out').querySelectorAll('[data-dl]').forEach(b=>b.onclick=()=>save(results[+b.dataset.dl].buf,results[+b.dataset.dl].name,'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'));
-  $('out').querySelectorAll('[data-csv]').forEach(b=>b.onclick=()=>{const r=results[+b.dataset.csv],F=r.L.f,q=v=>'"'+String(v??'').replace(/"/g,'""')+'"';
+  $('out').querySelectorAll('[data-csv]').forEach(b=>b.onclick=()=>{const r=results[+b.dataset.csv],F=r.F,q=v=>'"'+String(v??'').replace(/"/g,'""')+'"';
     const lines=[['type','source row','id','date','patient','field','old','new','why / notes'].map(q).join(',')];
     r.changes.forEach(x=>lines.push(['change',x.r.n,x.r.v[F.id],fmtD(x.r.v[F.date]),x.r.v[F.name],x.field,x.a,x.b,x.why].map(q).join(',')));
     r.review.forEach(x=>lines.push(['review',x.r.n,x.r.v[F.id],fmtD(x.r.v[F.date]),x.r.v[F.name],'','','',x.why+(x.r.notes?' | '+x.r.notes:'')].map(q).join(',')));
@@ -439,7 +471,7 @@ async function toXlsx(o){
     else{x.font={name:'Aptos Narrow',size:11,color:{argb:'FF000000'}};const k=o.body[r-2].key;
       if(added&&k!=='Matched')x.fill={type:'pattern',pattern:'solid',fgColor:{argb:k==='Not found'?'FFFFC7CE':k==='No insurance on file'?'FFEDEDED':'FFFFEB9C'}}}}
   o.head.forEach((h,i)=>{let w=h.length+4;for(const b of o.body){const l=String(b.cells[i]??'').length+2;if(l>w)w=l}ws.getColumn(i+1).width=Math.min(Math.max(w,8),45)});
-  ws.views=[{state:'frozen',ySplit:1}];ws.autoFilter={from:'A1',to:{row:1,column:o.head.length}};
+  ws.views=[{state:'frozen',ySplit:1,showGridLines:false}];ws.autoFilter={from:'A1',to:{row:1,column:o.head.length}};
   return await wb.xlsx.writeBuffer();
 }
 function toCsv(o){const q=v=>{v=String(v??'');return /[",\n\r]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};

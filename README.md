@@ -9,6 +9,22 @@ Single-page, browser-only app that builds the monthly EV reports for:
 Open `index.html` (or the GitHub Pages site), drop in the raw `.xlsx` files, tick the reports you want and click **Build reports**.
 All processing happens in the browser; no file is uploaded anywhere. Do not commit raw or generated reports — they contain patient data.
 
+## Two apps in one site
+| Page | Who it is for | What it does |
+|---|---|---|
+| `index.html` | **Client** | Builds the monthly / urgent EV reports and the daily appointment sheets that go to the client. |
+| `internal.html` | **Internal** | Production vs target, verifier performance, QA scores, sampling plan and data issues. Never sent out. |
+
+Each page links to the other in its header. Both run entirely in the browser; no file is uploaded.
+
+### Internal dashboard — how to use
+1. **Upload** — drop the daily production / appointment sheets (several at once is fine) and the QA report.
+2. **Check Files loaded** — anything marked *Needs attention* is listed in full under **Data Issues**.
+3. **Dashboard** — production against target, verifier performance and QA scores at a glance.
+4. **Production** / **QA Report** — the row-by-row detail behind those numbers.
+5. **Sampling Plan** — the rows to audit next, and the sample % per verifier.
+6. **Targets & Settings** — set the daily target per verifier before reading the dashboard.
+
 ## Rules applied
 - Notes drive Form Type: terminated / no active plan → Terminated + Not Eligible; patient or plan not found, no benefits, out of network → N/A.
 - One Short Form / Full Form per patient + insurance per month; repeats become Recently Verified.

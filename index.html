@@ -2,8 +2,9 @@
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Dental Reports</title>
 <style>
-:root{--bg:#f6f7f9;--card:#fff;--ink:#1b2430;--mut:#5b6677;--line:#dde2ea;--navy:#002060;--ok:#1a7f4b;--warn:#a15c00}
-@media(prefers-color-scheme:dark){:root{--bg:#12161c;--card:#1b212b;--ink:#e8ecf2;--mut:#9aa6b8;--line:#2e3745;--navy:#6b94e8;--ok:#4cc38a;--warn:#e0a23a}}
+:root{--bg:#EEF1F4;--card:#FFFFFF;--ink:#0F1B24;--mut:#627079;--line:#DFE4EA;--navy:#0E8C74;--on-accent:#FFFFFF;--ok:#1E7A34;--warn:#A8620A;color-scheme:light}
+:root[data-theme="navy"]{--bg:#071E33;--card:#0B2740;--ink:#FFFFFF;--mut:rgba(255,255,255,.62);--line:rgba(255,255,255,.14);--navy:#2FD9B3;--on-accent:#06231C;--ok:#34D399;--warn:#F5B14B;color-scheme:dark}
+:root[data-theme="gold"]{--bg:#0A0A0B;--card:#141416;--ink:#F5F0E4;--mut:rgba(245,240,228,.62);--line:rgba(212,175,55,.22);--navy:#D4AF37;--on-accent:#1A1400;--ok:#34D399;--warn:#F5B14B;color-scheme:dark}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,sans-serif}
 main{max-width:1040px;margin:0 auto;padding:24px 16px 64px}
 h1{font-size:22px;margin:0 0 4px}p.sub{color:var(--mut);margin:0 0 20px}
@@ -12,10 +13,10 @@ h2{font-size:16px;margin:0 0 10px}h3{font-size:14px;margin:14px 0 6px}
 label.opt{display:flex;gap:8px;align-items:flex-start;margin:6px 0}
 .drop{border:2px dashed var(--line);border-radius:10px;padding:26px;text-align:center;color:var(--mut);cursor:pointer}
 .drop.on{border-color:var(--navy)}
-button{background:var(--navy);color:#fff;border:0;border-radius:8px;padding:9px 16px;font-size:14px;cursor:pointer}
-@media(prefers-color-scheme:dark){button{color:#0b1220}}
+button{background:var(--navy);color:var(--on-accent);border:0;border-radius:8px;padding:9px 16px;font-size:14px;cursor:pointer}
 button:disabled{opacity:.4;cursor:default}button.alt{background:transparent;color:var(--navy);border:1px solid var(--navy)}
-@media(prefers-color-scheme:dark){button.alt{color:var(--navy)}}
+.themewrap{margin-left:auto;display:flex;align-items:center;padding-bottom:6px}
+.themewrap select{font-size:13px;padding:4px 8px}
 select,input[type=text]{font:inherit;padding:5px 8px;border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--ink)}
 table{border-collapse:collapse;width:100%;font-size:13px}th,td{border-bottom:1px solid var(--line);padding:6px 8px;text-align:left;vertical-align:top}
 th{color:var(--mut);font-weight:600}.scroll{overflow-x:auto;max-height:300px;overflow-y:auto}
@@ -26,10 +27,17 @@ details{margin-top:8px}summary{cursor:pointer;color:var(--mut)}
 .tabs{display:flex;gap:8px;margin:10px 0 16px;border-bottom:1px solid var(--line)}
 .tab{background:transparent;color:var(--mut);border:0;border-bottom:3px solid transparent;border-radius:0;padding:8px 14px;font-size:15px}
 .tab.on{color:var(--navy);border-bottom-color:var(--navy);font-weight:600}
-@media(prefers-color-scheme:dark){.tab{color:var(--mut)}.tab.on{color:var(--navy)}}
-</style></head><body><main>
+a.tab{color:var(--navy);font-weight:600}a.tab:hover{border-bottom-color:var(--navy)}
+</style></head><body><script>
+/* Saved theme, applied before the page draws so it never flashes the wrong colours.
+   Shared with Brahmastra: same localStorage key and same data-theme values. */
+(function(){try{var p=JSON.parse(localStorage.getItem("brahmastra:prefs")||"{}")||{},t=p.theme||"light";
+ if(t==="auto")t=window.matchMedia&&matchMedia("(prefers-color-scheme: dark)").matches?"navy":"light";
+ if(t!=="light")document.documentElement.setAttribute("data-theme",t);}catch(e){}})();
+</script>
+<main>
 <h1>Dental Reports</h1>
-<div class="tabs"><button class="tab on" data-tab="Monthly">Monthly reports</button><a class="tab" href="internal.html" style="margin-left:auto;text-decoration:none" title="Internal production and QA dashboard">Internal dashboard &#8599;</a></div>
+<div class="tabs"><button class="tab on" data-tab="Monthly">Monthly reports</button><a class="tab" href="internal.html" style="text-decoration:none" title="Internal production and QA dashboard">Internal dashboard &#8599;</a><label class="themewrap" title="Colour theme"><select id="themePick" aria-label="Colour theme"><option value="light">Light</option><option value="navy">Navy</option><option value="gold">Gold</option><option value="auto">Auto</option></select></label></div>
 <section id="tabMonthly">
 <p class="sub">One app for every monthly report: <b>Alpha Dental</b> (its own client), <b>Brambleton</b> and <b>Great Falls</b> (each Monthly + Urgent). Drop all the raw files together — the production workbook, the Alpha file, the Brambleton monthly file — and each sheet is matched to the right report. Runs entirely in your browser; nothing is uploaded.</p>
 
@@ -523,4 +531,18 @@ function show(){
 }
 window.__dailyOuts=()=>outs;
 })();
-</script></body></html>
+</script><script>
+/* Theme picker - Light / Navy / Gold / Auto, saved for every Purview app on this domain. */
+(function(){
+ const K="brahmastra:prefs";
+ const read=()=>{try{return JSON.parse(localStorage.getItem(K)||"{}")||{}}catch(e){return{}}};
+ const apply=t=>{const e=t==="auto"?(matchMedia("(prefers-color-scheme: dark)").matches?"navy":"light"):t;
+  if(e==="light")document.documentElement.removeAttribute("data-theme");else document.documentElement.setAttribute("data-theme",e)};
+ const sel=document.getElementById("themePick");
+ if(!sel)return;
+ sel.value=read().theme||"light";
+ sel.onchange=()=>{const p=read();p.theme=sel.value;try{localStorage.setItem(K,JSON.stringify(p))}catch(e){}apply(sel.value)};
+ matchMedia("(prefers-color-scheme: dark)").addEventListener?.("change",()=>{if((read().theme||"light")==="auto")apply("auto")});
+})();
+</script>
+</body></html>

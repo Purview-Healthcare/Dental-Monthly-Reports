@@ -5,7 +5,9 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Internal Dashboard | Purview Healthcare</title>
 <style>
-:root{--g1:#13a89e;--g2:#1f8fd6;--ink:#1d2a3a;--mut:#64748b;--line:#e2e8f0;--bg:#f5f8fb;--card:#fff;--red:#d64545;--redbg:#fde8e8;--amb:#b7791f;--ambbg:#fff5db;--grn:#2f855a;--grnbg:#e6f6ec;--blue:#1f6fb2}
+:root{--g1:#13a89e;--g2:#1f8fd6;--ink:#1d2a3a;--mut:#64748b;--line:#e2e8f0;--bg:#f5f8fb;--card:#fff;--red:#d64545;--redbg:#fde8e8;--amb:#b7791f;--ambbg:#fff5db;--grn:#2f855a;--grnbg:#e6f6ec;--blue:#1f6fb2;--card2:#F5F7F9;--hover:#EDF1F4;--th:#f1f5f9;--drop:#fafcfe;--dropline:#b6c6d6;--btn:#fff;--on-accent:#fff;--infobg:#e8f3fb;--infoink:#1d4f78;color-scheme:light}
+:root[data-theme="navy"]{--g1:#0E8C74;--g2:#114E78;--ink:#FFFFFF;--mut:rgba(255,255,255,.62);--line:rgba(255,255,255,.14);--bg:#071E33;--card:#0B2740;--red:#FF6B6B;--redbg:rgba(255,107,107,.15);--amb:#F5B14B;--ambbg:rgba(245,177,75,.15);--grn:#34D399;--grnbg:rgba(52,211,153,.15);--blue:#60A5FA;--card2:#09223A;--hover:#113253;--th:#09223A;--drop:#09223A;--dropline:rgba(255,255,255,.22);--btn:#09223A;--on-accent:#06231C;--infobg:rgba(96,165,250,.15);--infoink:#8CC0FB;color-scheme:dark}
+:root[data-theme="gold"]{--g1:#B8962A;--g2:#7A6412;--ink:#F5F0E4;--mut:rgba(245,240,228,.62);--line:rgba(212,175,55,.22);--bg:#0A0A0B;--card:#141416;--red:#FF6B6B;--redbg:rgba(255,107,107,.14);--amb:#F5B14B;--ambbg:rgba(245,177,75,.14);--grn:#34D399;--grnbg:rgba(52,211,153,.14);--blue:#60A5FA;--card2:#101012;--hover:#1B1B1F;--th:#101012;--drop:#101012;--dropline:rgba(212,175,55,.30);--btn:#101012;--on-accent:#1A1400;--infobg:rgba(96,165,250,.14);--infoink:#8CC0FB;color-scheme:dark}
 *{box-sizing:border-box}
 body{margin:0;font-family:Segoe UI,Arial,sans-serif;color:var(--ink);background:var(--bg);font-size:14px}
 header{background:linear-gradient(90deg,var(--g1),var(--g2));color:#fff;padding:12px 22px;display:flex;align-items:center;gap:16px;position:sticky;top:0;z-index:20}
@@ -14,7 +16,7 @@ header .sub{font-size:12px;opacity:.9}
 header .sp{flex:1}
 .bell{position:relative;background:rgba(255,255,255,.18);border:0;color:#fff;border-radius:8px;padding:7px 12px;cursor:pointer;font-size:14px}
 .bell .cnt{position:absolute;top:-6px;right:-6px;background:var(--red);color:#fff;border-radius:10px;font-size:11px;padding:1px 6px;font-weight:700}
-nav{display:flex;gap:4px;padding:0 22px;background:#fff;border-bottom:1px solid var(--line);position:sticky;top:52px;z-index:19}
+nav{display:flex;gap:4px;padding:0 22px;background:var(--card);border-bottom:1px solid var(--line);position:sticky;top:52px;z-index:19}
 nav button{border:0;background:none;padding:12px 14px;cursor:pointer;color:var(--mut);font-size:14px;border-bottom:3px solid transparent}
 nav button.on{color:var(--ink);border-bottom-color:var(--g1);font-weight:600}
 nav button .b{background:var(--red);color:#fff;border-radius:9px;font-size:11px;padding:0 6px;margin-left:4px}
@@ -31,28 +33,28 @@ main{padding:18px 22px;max-width:1400px;margin:0 auto}
 .kpi.bad .v{color:var(--red)}.kpi.ok .v{color:var(--grn)}.kpi.warn .v{color:var(--amb)}
 table{border-collapse:collapse;width:100%;font-size:13px}
 th,td{border-bottom:1px solid var(--line);padding:7px 8px;text-align:left;vertical-align:top}
-th{background:#f1f5f9;font-weight:600;position:sticky;top:0}
+th{background:var(--th);font-weight:600;position:sticky;top:0}
 td.n,th.n{text-align:right}
 .tblwrap{max-height:520px;overflow:auto;border:1px solid var(--line);border-radius:8px}
 .pill{display:inline-block;border-radius:10px;padding:1px 8px;font-size:12px;font-weight:600}
-.p-red{background:var(--redbg);color:var(--red)}.p-amb{background:var(--ambbg);color:var(--amb)}.p-grn{background:var(--grnbg);color:var(--grn)}.p-gry{background:#eef2f6;color:var(--mut)}
+.p-red{background:var(--redbg);color:var(--red)}.p-amb{background:var(--ambbg);color:var(--amb)}.p-grn{background:var(--grnbg);color:var(--grn)}.p-gry{background:var(--hover);color:var(--mut)}
 td.cE{background:var(--redbg)}td.cW{background:var(--ambbg)}
-.drop{border:2px dashed #b6c6d6;border-radius:10px;padding:22px;text-align:center;background:#fafcfe;cursor:pointer}
-.drop.hover{background:#eaf6f5;border-color:var(--g1)}
-.btn{border:1px solid var(--line);background:#fff;border-radius:7px;padding:7px 12px;cursor:pointer;font-size:13px}
-.btn.pri{background:var(--g1);border-color:var(--g1);color:#fff}
+.drop{border:2px dashed var(--dropline);border-radius:10px;padding:22px;text-align:center;background:var(--drop);cursor:pointer}
+.drop.hover{background:var(--hover);border-color:var(--g1)}
+.btn{border:1px solid var(--line);background:var(--btn);border-radius:7px;padding:7px 12px;cursor:pointer;font-size:13px}
+.btn.pri{background:var(--g1);border-color:var(--g1);color:var(--on-accent)}
 .btn.red{color:var(--red)}
 .ctl{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:14px}
-select,input[type=number],input[type=text],input[type=email]{border:1px solid var(--line);border-radius:7px;padding:6px 8px;font-size:13px}
+select,input[type=number],input[type=text],input[type=email]{border:1px solid var(--line);border-radius:7px;padding:6px 8px;font-size:13px;background:var(--card);color:var(--ink)}
 .banner{border-radius:9px;padding:10px 14px;margin-bottom:14px;display:flex;gap:10px;align-items:center}
 .banner.e{background:var(--redbg);color:#8a1f1f;border:1px solid #f3b9b9}
 .banner.w{background:var(--ambbg);color:#7a520f;border:1px solid #f1dca4}
-.banner.i{background:#e8f3fb;color:#1d4f78;border:1px solid #bcd9ef}
+.banner.i{background:var(--infobg);color:var(--infoink);border:1px solid var(--line)}
 .mut{color:var(--mut)}.small{font-size:12px}
 .ins li{margin:6px 0;padding:6px 8px;border-radius:6px;list-style:none;display:flex;gap:8px;align-items:flex-start}
-.ins li:hover{background:#f6f9fc}
+.ins li:hover{background:var(--hover)}
 .ins li .t{flex:1;outline:none}
-.ins li .t:focus{background:#fffbe6}
+.ins li .t:focus{background:var(--hover)}
 .ins ul{padding:0;margin:0}
 .ins .x{border:0;background:none;color:var(--mut);cursor:pointer}
 .ins .dot{width:8px;height:8px;border-radius:4px;margin-top:6px;flex:none}
@@ -71,13 +73,24 @@ select,input[type=number],input[type=text],input[type=email]{border:1px solid va
 .seg button{border:0;background:none;color:#fff;padding:7px 16px;border-radius:7px;cursor:pointer;font-size:14px;font-weight:600}
 .seg button.on{background:#fff;color:#0f5f73}
 @media print{header,nav,.ctl,.noprint,#notif{display:none!important}main{padding:0}.card{break-inside:avoid}.tblwrap{max-height:none;overflow:visible}body{background:#fff}}
+
+.themewrap select{font-size:13px;padding:5px 8px;border-radius:8px;border:1px solid rgba(255,255,255,.35);background:rgba(255,255,255,.18);color:#fff}
+.themewrap select option{color:#111;background:#fff}
 </style>
 </head>
 <body>
+<script>
+/* Saved theme, applied before the page draws so it never flashes the wrong colours.
+   Shared with Brahmastra: same localStorage key and same data-theme values. */
+(function(){try{var p=JSON.parse(localStorage.getItem("brahmastra:prefs")||"{}")||{},t=p.theme||"light";
+ if(t==="auto")t=window.matchMedia&&matchMedia("(prefers-color-scheme: dark)").matches?"navy":"light";
+ if(t!=="light")document.documentElement.setAttribute("data-theme",t);}catch(e){}})();
+</script>
 <header>
  <div><h1>Dental Monthly Report</h1><div class="sub">Purview Healthcare | Eligibility Verification Team | internal use</div></div>
  <div class="sp"></div>
  <div class="seg" id="modeSeg"><button data-m="prod" onclick="setMode('prod')">Production</button><button data-m="qa" onclick="setMode('qa')">QA</button></div>
+ <label class="themewrap" title="Colour theme"><select id="themePick" aria-label="Colour theme"><option value="light">Light</option><option value="navy">Navy</option><option value="gold">Gold</option><option value="auto">Auto</option></select></label>
  <a class="bell" href="index.html" style="text-decoration:none" title="Build the monthly EV reports that go to the client">&#128196; Client report builder</a>
  <button class="bell" id="bellBtn" title="Notifications">&#128276; Notifications<span class="cnt hide" id="bellCnt">0</span></button>
 </header>
@@ -785,6 +798,20 @@ function exportSample(){const L=sampleList();const wb=XLSX.utils.book_new();XLSX
 $('#bellBtn').onclick=e=>{const b=$('#notif');const show=b.style.display!=='block';b.style.display=show?'block':'none';if(show){renderNotif();setTimeout(()=>{notifs.forEach(n=>n.read=true);lsSet('notifs',notifs);updateBell()},1500)}};
 document.addEventListener('click',e=>{const b=$('#notif');if(b.style.display==='block'&&!b.contains(e.target)&&!$('#bellBtn').contains(e.target))b.style.display='none'});
 (async()=>{await IDB.open();await restore();view=mode==='qa'?(S.qa.length?'qa':'qupload'):(S.prod.length?'dash':'upload');render()})();
+</script>
+<script>
+/* Theme picker - Light / Navy / Gold / Auto, saved for every Purview app on this domain. */
+(function(){
+ const K="brahmastra:prefs";
+ const read=()=>{try{return JSON.parse(localStorage.getItem(K)||"{}")||{}}catch(e){return{}}};
+ const apply=t=>{const e=t==="auto"?(matchMedia("(prefers-color-scheme: dark)").matches?"navy":"light"):t;
+  if(e==="light")document.documentElement.removeAttribute("data-theme");else document.documentElement.setAttribute("data-theme",e)};
+ const sel=document.getElementById("themePick");
+ if(!sel)return;
+ sel.value=read().theme||"light";
+ sel.onchange=()=>{const p=read();p.theme=sel.value;try{localStorage.setItem(K,JSON.stringify(p))}catch(e){}apply(sel.value)};
+ matchMedia("(prefers-color-scheme: dark)").addEventListener?.("change",()=>{if((read().theme||"light")==="auto")apply("auto")});
+})();
 </script>
 </body>
 </html>

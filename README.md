@@ -9,6 +9,11 @@ Single-page, browser-only app that builds the monthly EV reports for:
 Open `index.html` (or the GitHub Pages site), drop in the raw `.xlsx` files, tick the reports you want and click **Build reports**.
 All processing happens in the browser; no file is uploaded anywhere. Do not commit raw or generated reports — they contain patient data.
 
+## Themes
+Both pages carry Brahmastra's three themes — **Light**, **Navy**, **Gold**, plus **Auto** (follows the OS).
+The picker sits in the header; the choice is saved under the same `brahmastra:prefs` key Brahmastra uses,
+so on `purview-healthcare.github.io` the theme follows you between the apps.
+
 ## Two apps in one site
 | Page | Who it is for | What it does |
 |---|---|---|

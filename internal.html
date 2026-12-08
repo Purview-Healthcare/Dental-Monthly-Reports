@@ -227,7 +227,10 @@ async function handleFiles(list,kind){
   if(used.length&&used.every(s=>!required(kind,s.m).length))loadMapped(f.name);
   else{if(!used.length)sheets.forEach(s=>{if(s.aoa.length-s.hr-1>0)s.use=true});await openMapper(f.name)}
  }
- recomputeAll();await persist();raiseUploadNotif(list.map(f=>f.name));render();
+ recomputeAll();await persist();raiseUploadNotif(list.map(f=>f.name));
+ if(kind==='qa'&&S.qa.length){mode='qa';lsSet('mode',mode);view='qa'}
+ else if(kind==='prod'&&S.prod.length){mode='prod';lsSet('mode',mode);view='dash'}
+ render();scrollTo(0,0);
 }
 function loadMapped(fname){
  const {kind,sheets}=rawCache[fname];
@@ -511,9 +514,9 @@ function buildInsights(P,Q,us,prodOnly){
 }
 // ---------- views ----------
 let mode=lsGet('mode','prod');
-const TABS={prod:[['upload','Upload Production'],['dash','Production Dashboard'],['prod','Daily & Conso'],['sample','Sampling Plan'],['issues','Data Issues'],['targets','Targets & Settings']],
- qa:[['qupload','Upload QA'],['qa','QA Dashboard'],['qdetail','QA Detail'],['qissues','QA Issues'],['qsettings','QA Settings']]};
-function setMode(m){mode=m;lsSet('mode',m);view=m==='qa'?(S.qa.length?'qa':'qupload'):(S.prod.length?'dash':'upload');render();scrollTo(0,0)}
+const TABS={prod:[['upload','Upload files'],['dash','Production Dashboard'],['prod','Daily & Conso'],['issues','Data Issues'],['targets','Targets & Settings']],
+ qa:[['upload','Upload files'],['qa','QA Dashboard'],['qdetail','QA Detail'],['sample','Sampling Plan'],['qissues','QA Issues'],['qsettings','QA Settings']]};
+function setMode(m){mode=m;lsSet('mode',m);view=m==='qa'?(S.qa.length?'qa':'upload'):(S.prod.length?'dash':'upload');render();scrollTo(0,0)}
 function go(v){view=v;$('#notif').style.display='none';render();scrollTo(0,0)}
 function prodIssueCount(){return S.prod.filter(p=>p.issues.some(c=>ISSUE[c][0]!=='I')).length+S.fileIssues.filter(x=>x.kind!=='qa').length}
 function qaIssueCount(){return S.qa.filter(q=>q.issues.length).length+S.fileIssues.filter(x=>x.kind==='qa').length}
@@ -536,9 +539,10 @@ function issueBanner(){
 function render(){
  if(!TABS[mode].some(t=>t[0]===view))view=TABS[mode][0][0];
  renderNav();updateBell();const M=$('#main');
- if(mode==='prod'&&view!=='upload'&&view!=='targets'&&!S.prod.length){M.innerHTML=`<div class="card empty">No production data yet. Go to <a href="#" onclick="go('upload');return false">Upload Production</a> and add the daily production sheets.</div>`;return}
- if(mode==='qa'&&!['qupload','qsettings'].includes(view)&&!S.qa.length){M.innerHTML=`<div class="card empty">No QA report yet. Go to <a href="#" onclick="go('qupload');return false">Upload QA</a> and add the QA audit file.</div>`;return}
- ({upload:vUpload,dash:vDash,prod:vProd,qa:vQA,qdetail:vQADetail,sample:vSample,issues:vIssues,targets:vTargets,qupload:vQUpload,qissues:vQIssues,qsettings:vQSettings})[view](M);
+ if(mode==='prod'&&view!=='upload'&&view!=='targets'&&!S.prod.length){M.innerHTML=`<div class="card empty">No production data yet. Go to <a href="#" onclick="go('upload');return false">Upload files</a> and add the daily production sheets.</div>`;return}
+ if(mode==='qa'&&!['upload','qsettings','sample'].includes(view)&&!S.qa.length){M.innerHTML=`<div class="card empty">No QA report yet. Go to <a href="#" onclick="go('upload');return false">Upload files</a> and add the QA audit file.</div>`;return}
+ if(view==='sample'&&!S.prod.length){M.innerHTML=`<div class="card empty">The sampling plan needs the production files. Go to <a href="#" onclick="go('upload');return false">Upload files</a> and add them.</div>`;return}
+ ({upload:vUpload,dash:vDash,prod:vProd,qa:vQA,qdetail:vQADetail,sample:vSample,issues:vIssues,targets:vTargets,qissues:vQIssues,qsettings:vQSettings})[view](M);
 }
 function fileTable(kind){
  const F=S.files.filter(f=>f.kind===kind);const FI=S.fileIssues.filter(x=>(x.kind||'prod')===kind);
@@ -553,34 +557,25 @@ function wireDrop(d,i,k){const D=$(d),I=$(i);D.onclick=()=>I.click();I.onchange=
 function vUpload(M){
  M.innerHTML=`<div class="card" id="howto"><h2>How to use this &mdash; internal only</h2>
  <ol class="small" style="margin:0;padding-left:18px;line-height:1.9">
- <li><b>Upload Production</b> &mdash; drop the daily production / appointment sheets below (several at once is fine).</li>
- <li><b>Targets &amp; Settings</b> &mdash; set the daily target per verifier before you read the dashboard.</li>
- <li><b>Production Dashboard</b> &mdash; production against target and verifier performance.</li>
- <li><b>Daily &amp; Conso</b> &mdash; the row-by-row detail behind those numbers.</li>
- <li><b>Sampling Plan</b> &mdash; the rows to audit next, and the sample % per verifier.</li>
- <li><b>Data Issues</b> &mdash; anything that could not be read or matched; fix it at source and upload again.</li>
+ <li><b>Drop both files below</b> &mdash; production / appointment sheets on the left, the QA report on the right. The dashboard opens as soon as a file loads.</li>
+ <li><b>Production Dashboard</b> &mdash; production against target and verifier performance. <b>Daily &amp; Conso</b> is the row-by-row detail behind it.</li>
+ <li><b>QA Dashboard</b> &mdash; scores by verifier and auditor. <b>QA Detail</b> is every audited row.</li>
+ <li><b>Sampling Plan</b> (QA section) &mdash; the rows to audit next, and the sample % per verifier.</li>
+ <li><b>Data Issues</b> / <b>QA Issues</b> &mdash; anything that could not be read or matched; fix it at source and upload again.</li>
+ <li><b>Targets &amp; Settings</b> &mdash; the daily target per verifier. <b>QA Settings</b> &mdash; supervisor email and minimum sample %.</li>
  </ol>
- <p class="small mut" style="margin:10px 0 0">QA files go in the <b>QA</b> section &mdash; the switch at the top right. Everything runs in this browser; no file leaves your machine. The reports that go to the client are built in the <a href="index.html">Client report builder</a>.</p></div>
- <div class="card"><h2>Upload production / appointment sheets</h2><div class="drop" id="dpP">Drop the daily production files here or click to choose<br><span class="small mut">.xlsx, .xls or .csv. Several files at once is fine: the app builds one conso. If a column is not recognised, a column-matching screen opens.</span></div><input type="file" id="fiP" multiple accept=".xlsx,.xls,.xlsm,.csv" class="hide"></div>
- ${issueBanner()}
- <div class="card"><h2>Production files loaded</h2>${fileTable('prod')}<div style="margin-top:10px" class="noprint"><button class="btn red" onclick="clearAll('prod')">Clear production data</button> <span class="small mut">Data stays in this browser only. QA is uploaded separately in the QA section.</span></div></div>`;
- wireDrop('#dpP','#fiP','prod');
-}
-function vQUpload(M){
- M.innerHTML=`<div class="card" id="howtoqa"><h2>How to use this &mdash; QA</h2>
- <ol class="small" style="margin:0;padding-left:18px;line-height:1.9">
- <li><b>Upload QA</b> &mdash; drop the audit file(s) below: one sheet with a Verifier column, or one sheet per verifier.</li>
- <li>Upload the production files first (Production section) if you want the <b>sample %</b> to be exact.</li>
- <li><b>QA Dashboard</b> &mdash; scores by verifier and auditor, and who is short on sample.</li>
- <li><b>QA Detail</b> &mdash; every audited row.</li>
- <li><b>QA Issues</b> &mdash; the rows a supervisor needs to correct.</li>
- <li><b>QA Settings</b> &mdash; supervisor email, minimum sample % and saved column layouts.</li>
- </ol></div>
+ <p class="small mut" style="margin:10px 0 0">Switch between the <b>Production</b> and <b>QA</b> sections at the top right. Everything runs in this browser; no file leaves your machine. The reports that go to the client are built in the <a href="index.html">Client report builder</a>.</p></div>
+ <div class="row">
+  <div class="card"><h2>Upload production / appointment sheets</h2><div class="drop" id="dpP">Drop the daily production files here or click to choose<br><span class="small mut">.xlsx, .xls or .csv. Several files at once is fine: the app builds one conso. If a column is not recognised, a column-matching screen opens.</span></div><input type="file" id="fiP" multiple accept=".xlsx,.xls,.xlsm,.csv" class="hide"></div>
  <div class="card"><h2>Upload QA report</h2><div class="drop" id="dpQ">Drop the QA audit file(s) here or click to choose<br><span class="small mut">Any layout: one sheet with a Verifier column, or one sheet per verifier. The app needs the verifier's name (or the sheet name) and Final Score %. A patient name column lets it match each audit to production for an exact sample %. If a column is not recognised, a column-matching screen opens.</span></div><input type="file" id="fiQ" multiple accept=".xlsx,.xls,.xlsm,.csv" class="hide"></div>
+ </div>
+ ${issueBanner()}
  ${qaIssueCount()?`<div class="banner e noprint">&#9888;&#65039; <div style="flex:1">${qaIssueCount()} QA problem(s) found. The supervisor should correct them.</div><button class="btn" onclick="go('qissues')">Review</button></div>`:''}
- ${!S.prod.length?'<div class="banner i noprint"><div>No production uploaded yet. QA scores still work, but <b>sample %</b> needs the production files (Production section, Upload Production).</div></div>':''}
- <div class="card"><h2>QA files loaded</h2>${fileTable('qa')}<div style="margin-top:10px" class="noprint"><button class="btn red" onclick="clearAll('qa')">Clear QA data</button></div></div>`;
- wireDrop('#dpQ','#fiQ','qa');
+ <div class="row">
+ <div class="card"><h2>Production files loaded</h2>${fileTable('prod')}<div style="margin-top:10px" class="noprint"><button class="btn red" onclick="clearAll('prod')">Clear production data</button> <span class="small mut">Data stays in this browser only. QA is uploaded separately in the QA section.</span></div></div>
+ <div class="card"><h2>QA files loaded</h2>${fileTable('qa')}<div style="margin-top:10px" class="noprint"><button class="btn red" onclick="clearAll('qa')">Clear QA data</button></div></div>
+ </div>`;
+ wireDrop('#dpP','#fiP','prod');wireDrop('#dpQ','#fiQ','qa');
 }
 async function clearAll(k){if(!confirm(k==='qa'?'Remove all QA data from this browser?':'Remove all production data from this browser? Targets and settings are kept.'))return;if(k==='qa'){S.qa=[];S.files=S.files.filter(f=>f.kind!=='qa');S.fileIssues=S.fileIssues.filter(x=>x.kind!=='qa')}else{S.prod=[];S.files=S.files.filter(f=>f.kind!=='prod');S.fileIssues=S.fileIssues.filter(x=>x.kind==='qa')}recomputeAll();await persist();render()}
 function vDash(M){

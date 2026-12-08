@@ -29,7 +29,7 @@ details{margin-top:8px}summary{cursor:pointer;color:var(--mut)}
 @media(prefers-color-scheme:dark){.tab{color:var(--mut)}.tab.on{color:var(--navy)}}
 </style></head><body><main>
 <h1>Dental Reports</h1>
-<div class="tabs"><button class="tab on" data-tab="Monthly">Monthly reports</button><button class="tab" data-tab="Daily">Daily appointments</button><a class="tab" href="internal.html" style="margin-left:auto;text-decoration:none" title="Internal production and QA dashboard">Internal dashboard &#8599;</a></div>
+<div class="tabs"><button class="tab on" data-tab="Monthly">Monthly reports</button><a class="tab" href="internal.html" style="margin-left:auto;text-decoration:none" title="Internal production and QA dashboard">Internal dashboard &#8599;</a></div>
 <section id="tabMonthly">
 <p class="sub">One app for every monthly report: <b>Alpha Dental</b> (its own client), <b>Brambleton</b> and <b>Great Falls</b> (each Monthly + Urgent). Drop all the raw files together — the production workbook, the Alpha file, the Brambleton monthly file — and each sheet is matched to the right report. Runs entirely in your browser; nothing is uploaded.</p>
 
@@ -48,15 +48,6 @@ details{margin-top:8px}summary{cursor:pointer;color:var(--mut)}
 <label class="opt"><input type="checkbox" id="oRev"><span>Add a <b>Needs Review</b> sheet to the report file <span class="mut">(leave off for client copies — review items are always shown below)</span></span></label>
 <p><button id="go">Build reports</button></p></div>
 <div id="out"></div>
-</section>
-<section id="tabDaily" hidden>
-<p class="sub">Adds each patient's <b>subscriber name and insurance details</b> to the appointment list, ready for verification. Drop the patient-details export and the appointment report(s) together (CSV or Excel) — the app works out which is which and matches them. Runs entirely in your browser; nothing is uploaded.</p>
-<div class="card"><h2>1 · Files</h2>
-<div class="drop" id="dDrop">Click or drop the patient-details file and the appointment file(s) here (.csv or .xlsx)</div>
-<input type="file" id="dFile" accept=".csv,.xlsx" multiple hidden>
-<div id="dFiles" style="margin-top:10px"></div>
-<p><button id="dGo" disabled>Match and build</button> <button class="alt" id="dClear">Clear files</button></p></div>
-<div id="dOut"></div>
 </section>
 </main>
 <script>/*! ExcelJS 19-10-2023 */
@@ -379,11 +370,12 @@ function save(buf,name,type){const u=URL.createObjectURL(new Blob([buf],{type}))
 <script>
 /* ---------- tabs ---------- */
 document.querySelectorAll('.tab').forEach(b=>b.onclick=()=>{document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('on',x===b));
-  ['Monthly','Daily'].forEach(t=>document.getElementById('tab'+t).hidden=t!==b.dataset.tab)});
+  ['Monthly','Daily'].forEach(t=>{const sec=document.getElementById('tab'+t);if(sec)sec.hidden=t!==b.dataset.tab})});
 
 /* ---------- Daily appointments: add subscriber + insurance details ---------- */
 (function(){
 const el=id=>document.getElementById(id);
+if(!el('dDrop'))return; // Daily appointments tab removed - this section is dormant
 const esc=s=>String(s??'').replace(/&/g,'&amp;').replace(/</g,'&lt;');
 const nk=s=>String(s??'').toLowerCase().replace(/[^a-z0-9]/g,'');
 const digits=s=>String(s??'').replace(/\D/g,'');

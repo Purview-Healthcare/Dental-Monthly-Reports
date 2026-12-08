@@ -18,12 +18,21 @@ All processing happens in the browser; no file is uploaded anywhere. Do not comm
 Each page links to the other in its header. Both run entirely in the browser; no file is uploaded.
 
 ### Internal dashboard — how to use
-1. **Upload** — drop the daily production / appointment sheets (several at once is fine) and the QA report.
-2. **Check Files loaded** — anything marked *Needs attention* is listed in full under **Data Issues**.
-3. **Dashboard** — production against target, verifier performance and QA scores at a glance.
-4. **Production** / **QA Report** — the row-by-row detail behind those numbers.
+The dashboard has two sections, switched at the top right: **Production** and **QA**.
+
+**Production**
+1. **Upload Production** — drop the daily production / appointment sheets (several at once is fine).
+2. **Targets & Settings** — set the daily target per verifier before reading the dashboard.
+3. **Production Dashboard** — production against target and verifier performance.
+4. **Daily & Conso** — the row-by-row detail behind those numbers.
 5. **Sampling Plan** — the rows to audit next, and the sample % per verifier.
-6. **Targets & Settings** — set the daily target per verifier before reading the dashboard.
+6. **Data Issues** — anything that could not be read or matched.
+
+**QA**
+1. **Upload QA** — the audit file(s): one sheet with a Verifier column, or one sheet per verifier.
+2. **QA Dashboard** — scores by verifier and auditor, and who is short on sample.
+3. **QA Detail** — every audited row. **QA Issues** — rows a supervisor needs to correct.
+4. **QA Settings** — supervisor email, minimum sample % and saved column layouts.
 
 ## Rules applied
 - Notes drive Form Type: terminated / no active plan → Terminated + Not Eligible; patient or plan not found, no benefits, out of network → N/A.

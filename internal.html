@@ -74,6 +74,8 @@ select,input[type=number],input[type=text],input[type=email]{border:1px solid va
 .seg button.on{background:#fff;color:#0f5f73}
 @media print{header,nav,.ctl,.noprint,#notif{display:none!important}main{padding:0}.card{break-inside:avoid}.tblwrap{max-height:none;overflow:visible}body{background:#fff}}
 
+.tgtbtn{padding:0 6px;margin-left:6px;line-height:18px;font-size:12px}
+.tgtdot{display:inline-block;width:6px;height:6px;border-radius:3px;background:var(--amb);margin-left:5px;vertical-align:middle}
 .themewrap select{font-size:13px;padding:5px 8px;border-radius:8px;border:1px solid rgba(255,255,255,.35);background:rgba(255,255,255,.18);color:#fff}
 .themewrap select option{color:#111;background:#fff}
 </style>
@@ -129,7 +131,8 @@ const LS='dmr_v1_';
 const lsGet=(k,d)=>{try{const v=localStorage.getItem(LS+k);return v?JSON.parse(v):d}catch(e){return d}};
 const lsSet=(k,v)=>{try{localStorage.setItem(LS+k,JSON.stringify(v))}catch(e){}};
 let settings=Object.assign({defaultTarget:25,minSample:20,supervisorEmail:'',highRiskAlways:true,samplePct:20},lsGet('settings',{}));
-let targets=lsGet('targets',{});      // {"2026-12|Devansh":25}
+let targets=lsGet('targets',{});      // {"2026-12|Devansh":{v:25,why:'OJT',at:'...'}} - a bare number is an older entry
+let targetLog=lsGet('targetLog',[]); // every change: {month,user,from,to,why,at}
 let insightEdits=lsGet('insights',{}); // {monthKey:[{t,c}]}
 let notifs=lsGet('notifs',[]);
 const IDB={db:null,open(){return new Promise(r=>{try{const q=indexedDB.open('dmr_v1',1);q.onupgradeneeded=()=>q.result.createObjectStore('kv');q.onsuccess=()=>{this.db=q.result;r()};q.onerror=()=>r()}catch(e){r()}})},
@@ -451,7 +454,43 @@ async function restore(){
  S.files=d.files||[];S.fileIssues=d.fileIssues||[];S.prod=(d.prod||[]).map(rv);S.qa=(d.qa||[]).map(rv);recomputeAll();
 }
 // ---------- metrics ----------
-function getTarget(month,user){const k=month+'|'+user;return targets[k]!=null?targets[k]:settings.defaultTarget}
+function targetEntry(month,user){const t=targets[month+'|'+user];return t==null?null:(typeof t==='object'?t:{v:t,why:'',at:''})}
+function getTarget(month,user){const t=targetEntry(month,user);return t?t.v:settings.defaultTarget}
+function targetWhy(month,user){const t=targetEntry(month,user);return t&&t.why?t.why:''}
+/* A target is only ever changed with a reason, and every change is kept. */
+function saveTarget(month,user,val,why){
+ why=String(why||'').trim();if(!why)return false;
+ const from=getTarget(month,user),v=Math.max(0,Math.round(+val||0));
+ targets[month+'|'+user]={v,why,at:new Date().toISOString()};
+ targetLog.unshift({month,user,from,to:v,why,at:new Date().toISOString()});
+ if(targetLog.length>500)targetLog.length=500;
+ lsSet('targets',targets);lsSet('targetLog',targetLog);return true}
+function resetTarget(month,user,why){
+ why=String(why||'').trim();if(!why)return false;
+ const from=getTarget(month,user);delete targets[month+'|'+user];
+ targetLog.unshift({month,user,from,to:settings.defaultTarget,why:why+' (back to the default)',at:new Date().toISOString()});
+ lsSet('targets',targets);lsSet('targetLog',targetLog);return true}
+/* Edit box: the new target and the reason, both needed before Save does anything. */
+function editTarget(month,user){
+ const cur=getTarget(month,user),ent=targetEntry(month,user);
+ $('#mapper').style.display='flex';
+ $('#mapper').innerHTML=`<div class="card" style="max-width:520px;width:100%;margin:40px auto">
+  <h2>Daily target &mdash; ${esc(user)}</h2>
+  <div class="small mut" style="margin-bottom:10px">${monthName(month)}. Default for everyone is ${settings.defaultTarget}.${ent?` Set to <b>${ent.v}</b>${ent.why?` because: ${esc(ent.why)}`:''}.`:''}</div>
+  <div class="ctl"><label>New daily target <input type="number" min="0" id="tgtV" value="${cur}" style="width:90px"></label></div>
+  <label class="small">Why is this target different? <span style="color:var(--red)">*</span><br>
+   <input type="text" id="tgtWhy" placeholder="e.g. On OJT until 20 Dec, ramping up" style="width:100%;margin-top:4px"></label>
+  <div id="tgtErr" class="small" style="color:var(--red);min-height:18px;margin-top:6px"></div>
+  <div class="ctl" style="margin-top:4px"><button class="btn pri" onclick="commitTarget('${month}',${JSON.stringify(user).replace(/"/g,'&quot;')})">Save</button>
+   <button class="btn" onclick="$('#mapper').style.display='none'">Cancel</button>
+   ${ent?`<span style="flex:1"></span><button class="btn red" onclick="commitTarget('${month}',${JSON.stringify(user).replace(/"/g,'&quot;')},1)">Use the default again</button>`:''}</div></div>`;
+ setTimeout(()=>{const w=$('#tgtWhy');if(w)w.focus()},50)}
+function commitTarget(month,user,reset){
+ const why=($('#tgtWhy')||{}).value||'',v=($('#tgtV')||{}).value;
+ if(!String(why).trim()){$('#tgtErr').textContent='Give a reason before saving.';return}
+ const ok=reset?resetTarget(month,user,why):saveTarget(month,user,v,why);
+ if(!ok){$('#tgtErr').textContent='Give a reason before saving.';return}
+ $('#mapper').style.display='none';toast('Target saved');render()}
 function scoped(){
  const P=S.prod.filter(p=>p.counted&&(!fMonth||p.month===fMonth)&&(!fUser||p.verifier===fUser));
  const Q=S.qa.filter(q=>q.valid&&(!fMonth||q.month===fMonth)&&(!fUser||q.verifier===fUser));
@@ -592,6 +631,7 @@ function vUpload(M){
 }
 async function clearAll(k){if(!confirm(k==='qa'?'Remove all QA data from this browser?':'Remove all production data from this browser? Targets and settings are kept.'))return;if(k==='qa'){S.qa=[];S.files=S.files.filter(f=>f.kind!=='qa');S.fileIssues=S.fileIssues.filter(x=>x.kind!=='qa')}else{S.prod=[];S.files=S.files.filter(f=>f.kind!=='prod');S.fileIssues=S.fileIssues.filter(x=>x.kind==='qa')}recomputeAll();await persist();render()}
 function vDash(M){
+ const mm=fMonth||[...new Set(S.prod.filter(p=>p.month).map(p=>p.month))].sort().pop()||monthKey(today());
  const {P,Q}=scoped();const us=userStats(P,Q);const act=us.filter(u=>u.prod);
  const days=[...new Set(P.map(p=>ymd(p.date)))].sort();
  const ud=act.reduce((a,u)=>a+u.days,0),tg=act.reduce((a,u)=>a+u.tgt*u.days,0);
@@ -618,7 +658,7 @@ function vDash(M){
  <div class="noprint" style="margin-top:8px"><button class="btn" onclick="insAdd()">+ Add insight</button> <button class="btn" onclick="insReset()">Reset to auto insights</button></div></div>
  <div class="card"><h2>Daily production vs target</h2>${barLine(days,series,tl)}<div class="legend">${series.map((s,i)=>`<span><i style="background:${PAL[i%PAL.length]}"></i>${esc(s.name)}</span>`).join('')}<span><i style="background:#d64545;height:2px"></i>Team target (sum of targets of users who worked that day)</span></div></div>
  <div class="row"><div class="card"><h2>Verifier performance</h2><table><tr><th>Verifier</th><th class="n">Prod.</th><th class="n">Days</th><th class="n">Avg/day</th><th class="n">Target</th><th class="n">Achieved</th><th class="n">Days at target</th><th class="n">QA %</th><th class="n">Sample %</th></tr>
- ${us.map(u=>`<tr><td><b>${esc(u.u)}</b></td><td class="n">${fmt(u.prod)}</td><td class="n">${u.days}</td><td class="n">${fmt(u.avg,1)}</td><td class="n">${fmt(u.tgt,0)}</td><td class="n"><span class="pill ${u.ach==null?'p-gry':u.ach>=1?'p-grn':u.ach>=.8?'p-amb':'p-red'}">${pct(u.ach)}</span></td><td class="n">${u.atT}</td><td class="n">${u.qa==null?'-':`<span class="pill ${u.qa>=95?'p-grn':'p-red'}">${fmt(u.qa,1)}%</span>`}</td><td class="n">${u.audits?`<span class="pill ${u.sample*100>=settings.minSample?'p-grn':'p-amb'}">${pct(u.sample,1)}</span>`:'-'}</td></tr>`).join('')}</table></div>
+ ${us.map(u=>`<tr><td><b>${esc(u.u)}</b></td><td class="n">${fmt(u.prod)}</td><td class="n">${u.days}</td><td class="n">${fmt(u.avg,1)}</td><td class="n">${fmt(u.tgt,0)}<button class="btn tgtbtn" title="${targetWhy(mm,u.u)?'Why: '+esc(targetWhy(mm,u.u)):'Set a target for this verifier'}" onclick="editTarget('${mm}',${JSON.stringify(u.u).replace(/"/g,'&quot;')})">&#9998;</button>${targetWhy(mm,u.u)?'<span class="tgtdot" title="'+esc(targetWhy(mm,u.u))+'"></span>':''}</td><td class="n"><span class="pill ${u.ach==null?'p-gry':u.ach>=1?'p-grn':u.ach>=.8?'p-amb':'p-red'}">${pct(u.ach)}</span></td><td class="n">${u.atT}</td><td class="n">${u.qa==null?'-':`<span class="pill ${u.qa>=95?'p-grn':'p-red'}">${fmt(u.qa,1)}%</span>`}</td><td class="n">${u.audits?`<span class="pill ${u.sample*100>=settings.minSample?'p-grn':'p-amb'}">${pct(u.sample,1)}</span>`:'-'}</td></tr>`).join('')}</table></div>
  <div class="card"><h2>Average per day vs target</h2>${hbars(act.map(u=>({label:u.u,v:u.avg,txt:fmt(u.avg,1)+' / '+fmt(u.tgt,0),color:u.ach>=1?'#2f855a':u.ach>=.8?'#e0a12c':'#d64545'})),{max:Math.max(settings.defaultTarget,...act.map(u=>Math.max(u.avg,u.tgt)))*1.1,mark:act.length?act.reduce((a,u)=>a+u.tgt,0)/act.length:settings.defaultTarget,lw:110})}<div class="legend"><span><i style="background:#d64545;height:2px"></i>Average target</span></div></div></div>
  <div class="row"><div class="card"><h2>Weekly production</h2><table><tr><th>Week starting</th>${act.map(u=>`<th class="n">${esc(u.u)}</th>`).join('')}<th class="n">Total</th></tr>${weeks.map(w=>{const r=act.map(u=>P.filter(p=>p.week===w&&p.verifier===u.u).length);return `<tr><td>${mdy(new Date(w+'T00:00'))}</td>${r.map(v=>`<td class="n">${v||'-'}</td>`).join('')}<td class="n"><b>${r.reduce((a,b)=>a+b,0)}</b></td></tr>`}).join('')}</table></div>
  <div class="card"><h2>Insurance mix (top 10)</h2>${hbars(tp.slice(0,10).map(([k,v])=>({label:k,v,txt:v+' ('+pct(v/P.length)+')'})),{lw:190})}</div></div>
@@ -768,8 +808,11 @@ function vTargets(M){
  const users=[...new Set(S.prod.filter(p=>p.verifier&&p.month===mm).map(p=>p.verifier))].sort();
  M.innerHTML=`<div class="card"><h2>Daily target per verifier</h2><div class="ctl"><label>Month <select onchange="fMonth=this.value;render()">${(months.length?months:[mm]).map(m=>`<option value="${m}" ${m===mm?'selected':''}>${monthName(m)}</option>`).join('')}</select></label>
  <label>Default target <input type="number" min="1" value="${settings.defaultTarget}" style="width:70px" onchange="settings.defaultTarget=+this.value||25;lsSet('settings',settings);toast('Default target saved');render()"></label></div>
- <table style="max-width:520px"><tr><th>Verifier</th><th>Daily target for ${monthName(mm)}</th></tr>${users.map(u=>`<tr><td>${esc(u)}</td><td><input type="number" min="0" value="${getTarget(mm,u)}" style="width:80px" onchange="targets['${mm}|'+${JSON.stringify(u).replace(/"/g,'&quot;')}]=+this.value;lsSet('targets',targets);toast('Target saved')"> ${targets[mm+'|'+u]==null?'<span class="small mut">default</span>':''}</td></tr>`).join('')||'<tr><td colspan="2" class="mut">No verifiers in this month yet.</td></tr>'}</table>
- <div class="small mut" style="margin-top:8px">Targets are saved in this browser for each month. A fresher can have a lower target than the rest of the team.</div></div>
+ <table style="max-width:760px"><tr><th>Verifier</th><th class="n">Daily target for ${monthName(mm)}</th><th>Why it differs</th><th class="noprint"></th></tr>${users.map(u=>`<tr><td>${esc(u)}</td><td class="n">${getTarget(mm,u)}${getTarget(mm,u)!==settings.defaultTarget?'':' <span class="small mut">(default)</span>'}</td><td class="small">${targetWhy(mm,u)?esc(targetWhy(mm,u)):'<span class="mut">&mdash;</span>'}</td><td class="noprint"><button class="btn" onclick="editTarget('${mm}',${JSON.stringify(u).replace(/"/g,'&quot;')})">Edit</button></td></tr>`).join('')}</table>
+ <div class="small mut" style="margin-top:8px">The default applies to everyone. Change one person's target from here or from the Production Dashboard &mdash; a reason is always asked for, so the team can see why someone on OJT carries a lower number.</div></div>
+ <div class="card"><h2>Target changes</h2>${targetLog.length?`<div class="tblwrap"><table><tr><th>When</th><th>Verifier</th><th>Month</th><th class="n">From</th><th class="n">To</th><th>Why</th></tr>
+ ${targetLog.slice(0,100).map(t=>`<tr><td class="small">${esc(new Date(t.at).toLocaleString())}</td><td>${esc(t.user)}</td><td class="small">${monthName(t.month)}</td><td class="n">${t.from}</td><td class="n"><b>${t.to}</b></td><td class="small">${esc(t.why)}</td></tr>`).join('')}
+ </table></div>`:'<div class="mut">No target has been changed yet.</div>'}</div>
  <div class="card"><h2>Notification settings</h2><div class="ctl"><label>Minimum sampling % <input type="number" min="1" max="100" value="${settings.minSample}" style="width:70px" onchange="settings.minSample=+this.value||20;lsSet('settings',settings);toast('Saved')"></label>
  <label>Supervisor email <input type="email" value="${esc(settings.supervisorEmail)}" placeholder="name@purview-healthcare.com" style="width:260px" onchange="settings.supervisorEmail=this.value.trim();lsSet('settings',settings);toast('Saved')"></label></div>
  <div class="small mut">"Email supervisor" opens a ready email with the list of data problems, addressed to this email.</div></div>`;

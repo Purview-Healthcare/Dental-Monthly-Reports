@@ -33,6 +33,12 @@ The rest is split into **Production** and **QA**, switched at the top right.
 5. **Data Issues** / **QA Issues** — anything that could not be read or matched.
 6. **Targets & Settings** — daily target per verifier. **QA Settings** — supervisor email and minimum sample %.
 
+### Targets
+One **default target** applies to everyone (Targets & Settings). Any verifier's target can be changed
+for a month from the **Production Dashboard** (pencil next to their target) or the Targets screen.
+A **reason is required** before a change saves — e.g. someone on OJT ramping up — and every change is
+kept under **Target changes** with the old value, the new value, the reason and the time.
+
 ## Rules applied
 - Notes drive Form Type: terminated / no active plan → Terminated + Not Eligible; patient or plan not found, no benefits, out of network → N/A.
 - One Short Form / Full Form per patient + insurance per month; repeats become Recently Verified.
